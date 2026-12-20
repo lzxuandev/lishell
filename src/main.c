@@ -138,7 +138,7 @@ int main(int argc, char **argv)
     surface_init(&surface, &wayland, ZWLR_LAYER_SHELL_V1_LAYER_TOP);
     devices_init(&devices, &event);
     island_init(&island, &event, &surface, &input, &clock, &workspaces, &devices);
-    status_init(&status_indicators, &wayland, &devices);
+    status_init(&status_indicators, &wayland, &devices, &event);
     ipc_set_listener(&ipc, &event, on_command, &island);
     // Collect the initial workspace handles before accepting activation commands.
     wl_display_roundtrip(wayland.display);

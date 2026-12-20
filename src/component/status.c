@@ -146,8 +146,9 @@ static void sync_indicators(struct status_component *self)
     };
     bool changed = false;
     for (unsigned i = 0; i < G_N_ELEMENTS(self->items); i++) {
-        if (self->items[i].visible != visible[i]) changed = true;
-        self->items[i].visible = visible[i];
+        bool show = visible[i] && !self->special.active;
+        if (self->items[i].visible != show) changed = true;
+        self->items[i].visible = show;
     }
     int percentage = visible[BATTERY] ? lround(battery->percentage) : self->percentage;
     if (!changed && percentage == self->percentage) return;
@@ -164,7 +165,13 @@ static void on_change(void *data, enum system_change)
     sync_indicators(data);
 }
 
-void status_init(struct status_component *self, struct wayland *wayland, struct devices *devices)
+static void on_special(void *data, bool)
+{
+    sync_indicators(data);
+}
+
+void status_init(struct status_component *self, struct wayland *wayland, struct devices *devices,
+                 struct event *event)
 {
     *self = (struct status_component){.devices = devices, .listener = {.changed = on_change, .data = self}};
     struct surface *surface = &self->surface;
@@ -177,6 +184,7 @@ void status_init(struct status_component *self, struct wayland *wayland, struct 
     surface_set_exclusive_zone(surface, -1);
     surface_set_keyboard(surface, KEYBOARD_NONE);
     surface_set_mouse_region(surface, 0, 0, 0, 0, 0);
+    special_workspace_init(&self->special, event, surface, on_special, self);
     wl_surface_commit(surface->wl_surface);
     devices_listen(devices, &self->listener);
     sync_indicators(self);
@@ -185,6 +193,7 @@ void status_init(struct status_component *self, struct wayland *wayland, struct 
 void status_destroy(struct status_component *self)
 {
     devices_unlisten(self->devices, &self->listener);
+    special_workspace_destroy(&self->special);
     surface_destroy(&self->surface);
     *self = (struct status_component){0};
 }
