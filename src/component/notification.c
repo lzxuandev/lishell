@@ -110,11 +110,24 @@ static void draw_icon(cairo_t *cr, cairo_surface_t *icon, bool symbolic, double 
 
 void notification_draw(const struct notification_component *self, cairo_t *cr, double width, double height)
 {
-    if (!self->text || width <= 2 * padding + icon_size) return;
+    double available = width - 2 * padding - icon_size - gap;
+    if (!self->text || available <= 0) return;
+
+    g_autoptr(PangoLayout) label = draw_text_layout(cr, self->text, font);
+    pango_layout_set_single_paragraph_mode(label, true);
+    int text_width, text_height;
+    pango_layout_get_pixel_size(label, &text_width, &text_height);
+    if (text_width > available) {
+        pango_layout_set_width(label, available * PANGO_SCALE);
+        pango_layout_set_ellipsize(label, PANGO_ELLIPSIZE_END);
+        pango_layout_get_pixel_size(label, NULL, &text_height);
+    }
+    double x = (width - icon_size - gap - fmin(text_width, available)) / 2;
+
     cairo_set_source_rgb(cr, 0.867, 0.867, 0.867);
-    draw_icon(cr, self->icon, self->symbolic, padding, (height - icon_size) / 2);
-    double text_x = padding + icon_size + gap;
-    draw_label(cr, self->text, font, text_x, 0, width - text_x - padding, height, PANGO_ALIGN_LEFT);
+    draw_icon(cr, self->icon, self->symbolic, x, (height - icon_size) / 2);
+    cairo_move_to(cr, x + icon_size + gap, (height - text_height) / 2);
+    pango_cairo_show_layout(cr, label);
 }
 
 void notification_destroy(struct notification_component *self)
