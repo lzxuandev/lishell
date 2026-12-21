@@ -97,6 +97,7 @@ void battery_init(BatteryService *battery, SystemBus *system)
     battery->endpoint = (SystemEndpoint){.system = system,
                                          .name = UPOWER,
                                          .event = EVENT_BATTERY_CHANGED,
+                                         .autostart = true,
                                          .reset = reset,
                                          .refresh = refresh,
                                          .signal = on_signal};

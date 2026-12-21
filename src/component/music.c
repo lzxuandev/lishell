@@ -3,7 +3,6 @@
 #include "core/draw.h"
 
 #include <math.h>
-#include <stdlib.h>
 #include <string.h>
 #include <xkbcommon/xkbcommon-keysyms.h>
 
@@ -204,8 +203,25 @@ static void draw_search(const struct library *list, cairo_t *cr, double width)
     g_object_unref(line);
 }
 
-static void draw_row(const struct library *list, const struct playback *player, cairo_t *cr, int index, double width)
+static void draw_spectrum(cairo_t *cr, const float *levels, double x, double y,
+                          double spacing, double bar_width, double max_height)
 {
+    double center = (AUDIO_SPECTRUM_BANDS - 1) / 2.0;
+    double left = x - center * spacing - bar_width / 2;
+    for (int i = 0; i < AUDIO_SPECTRUM_BANDS; i++) {
+        double weight = 1 - fabs(i - center) / center;
+        double min_bar = 2 + 0.18 * (max_height - 2) * weight;
+        double max_bar = 2 + (max_height - 2) * (0.6 + 0.4 * weight);
+        double height = min_bar + (max_bar - min_bar) * levels[i];
+        draw_rounded_rect(cr, left + i * spacing, y - height / 2, bar_width, height, bar_width / 2);
+    }
+    cairo_fill(cr);
+}
+
+static void draw_row(const struct music_panel *panel, cairo_t *cr, int index, double width)
+{
+    const struct library *list = &panel->list;
+    const struct playback *player = panel->player;
     const struct playback_song *song = song_at(list, index);
     double top = list_top + (index - list->first) * row_height;
     if (!strcmp(song->uri, player->info.uri)) {
@@ -214,15 +230,12 @@ static void draw_row(const struct library *list, const struct playback *player, 
         cairo_fill(cr);
         cairo_set_source_rgb(cr, highlight, highlight, highlight);
         if (player->info.state == MUSIC_PLAYING) {
-            for (int i = 0; i < 5; i++) {
-                double bar = 12 - 4 * abs(i - 2);
-                cairo_rectangle(cr, 24 + i * 3, top + (row_height - bar) / 2, 1.3, bar);
-            }
+            draw_spectrum(cr, panel->spectrum, 31, top + row_height / 2.0, 3, 1.5, 12);
         } else {
             cairo_rectangle(cr, 27, top + 10, 2.5, 10);
             cairo_rectangle(cr, 32, top + 10, 2.5, 10);
+            cairo_fill(cr);
         }
-        cairo_fill(cr);
     } else {
         char number[16];
         g_snprintf(number, sizeof(number), "%02d", index + 1);
@@ -234,8 +247,10 @@ static void draw_row(const struct library *list, const struct playback *player, 
     draw_label(cr, song->title, "Inter Bold 13px", 54, top, width - 48, row_height, PANGO_ALIGN_LEFT);
 }
 
-static void library_draw(const struct library *list, const struct playback *player, cairo_t *cr, double width, double height)
+static void library_draw(const struct music_panel *panel, cairo_t *cr, double width, double height)
 {
+    const struct library *list = &panel->list;
+    const struct playback *player = panel->player;
     cairo_set_source_rgb(cr, 0.14, 0.14, 0.14);
     cairo_rectangle(cr, 14, 90, width - 28, 1);
     cairo_fill(cr);
@@ -266,7 +281,7 @@ static void library_draw(const struct library *list, const struct playback *play
         cairo_fill(cr);
     }
     for (int index = (int)floor(list->first); index < count && index < list->first + visible_rows; index++) {
-        draw_row(list, player, cr, index, row_width);
+        draw_row(panel, cr, index, row_width);
     }
     cairo_restore(cr);
 }
@@ -513,11 +528,7 @@ static void draw_icon(cairo_t *cr, enum music_hit hit, bool playing, const float
     cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
     cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
     if (hit == MUSIC_LIBRARY) {
-        for (int i = 0; i < AUDIO_SPECTRUM_BANDS; i++) {
-            double height = 2 + 12 * spectrum[i];
-            draw_rounded_rect(cr, 1 + 3.5 * i, 9 - height / 2, 2, height, 1);
-        }
-        cairo_fill(cr);
+        draw_spectrum(cr, spectrum, 9, 9, 5, 3, 22);
     } else if (hit == MUSIC_TOGGLE && playing) {
         draw_rounded_rect(cr, 5, 4, 3, 10, 1);
         draw_rounded_rect(cr, 10, 4, 3, 10, 1);
@@ -561,5 +572,5 @@ void music_panel_draw(const struct music_panel *panel, cairo_t *cr, double width
         draw_icon(cr, hit, player->info.state == MUSIC_PLAYING, panel->spectrum);
         cairo_restore(cr);
     }
-    if (panel->library && height > style.height) library_draw(&panel->list, player, cr, width, height);
+    if (panel->library && height > style.height) library_draw(panel, cr, width, height);
 }

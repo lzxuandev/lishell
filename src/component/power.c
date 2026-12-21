@@ -227,12 +227,11 @@ void power_draw(const struct power_panel *self, cairo_t *cr, double width, doubl
     double inner = width - 2 * padding;
     cairo_set_source_rgb(cr, .533, .533, .533);
     draw_label(cr, self->uptime, "Inter Bold 10px", padding, padding, inner, uptime_height, PANGO_ALIGN_CENTER);
-    const char *message = self->error                          ? self->error
-                          : power_service_busy(&self->service) ? "Requesting…"
-                                                               : labels[self->selected];
+    const char *message = labels[self->selected];
+
     cairo_set_source_rgb(cr, .867, .867, .867);
-    draw_label(cr, message, "Inter Bold 12px", padding, height - padding - label_height, inner, label_height,
-               PANGO_ALIGN_CENTER);
+    draw_label(cr, message, "Inter Bold 12px", padding, height - padding - label_height, inner, label_height, PANGO_ALIGN_CENTER);
+
     for (int i = 0; i < POWER_ACTION_COUNT; i++) {
         double x = row.left + i * row.step, y = height / 2;
         double t = self->highlight[i];

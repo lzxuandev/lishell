@@ -135,14 +135,28 @@ static int owner_changed(sd_bus_message *message, void *data, sd_bus_error *erro
     return 0;
 }
 
+static int activation_reply(sd_bus_message *message, void *data, sd_bus_error *error)
+{
+    (void)message;
+    (void)error;
+    SystemEndpoint *endpoint = data;
+    endpoint->lookup = sd_bus_slot_unref(endpoint->lookup);
+    return 0;
+}
+
 static int owner_reply(sd_bus_message *message, void *data, sd_bus_error *error)
 {
     (void)error;
     SystemEndpoint *endpoint = data;
     endpoint->lookup = sd_bus_slot_unref(endpoint->lookup);
     const char *owner;
-    if (!sd_bus_message_is_method_error(message, NULL) && sd_bus_message_read(message, "s", &owner) > 0)
+    if (endpoint->autostart && sd_bus_message_is_method_error(message, SD_BUS_ERROR_NAME_HAS_NO_OWNER)) {
+        // GetNameOwner does not activate services. The owner watch handles successful activation.
+        sd_bus_call_method_async(endpoint->system->bus, &endpoint->lookup, DBUS, DBUS_PATH, DBUS,
+                                 "StartServiceByName", activation_reply, endpoint, "su", endpoint->name, 0u);
+    } else if (!sd_bus_message_is_method_error(message, NULL) && sd_bus_message_read(message, "s", &owner) > 0) {
         set_owner(endpoint, owner);
+    }
     return 0;
 }
 

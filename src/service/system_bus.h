@@ -39,7 +39,7 @@ struct system_endpoint
     char owner[64];
     sd_bus_slot *owners, *signals, *lookup;
     struct timer timer;
-    bool scheduled;
+    bool scheduled, autostart;
     void (*reset)(SystemEndpoint *endpoint);
     void (*refresh)(SystemEndpoint *endpoint);
     sd_bus_message_handler_t signal;
