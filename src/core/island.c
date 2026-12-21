@@ -252,6 +252,13 @@ static void on_scroll(void *data, double delta, bool discrete)
     if (self->view == VIEW_MUSIC && music_panel_scroll(&self->music, delta)) surface_update(self->surface);
 }
 
+static void on_music_close(uint64_t expirations, void *data)
+{
+    (void)expirations;
+    struct island *self = data;
+    if (self->view == VIEW_MUSIC) island_set_view(self, VIEW_CLOCK);
+}
+
 static void on_key(void *data, uint32_t sym, const char *text)
 {
     struct island *self = data;
@@ -288,7 +295,11 @@ static void on_key(void *data, uint32_t sym, const char *text)
             island_set_view(self, VIEW_CLOCK);
             return;
         }
-        if (music_panel_key(&self->music, sym, text)) {
+        if (sym == XKB_KEY_space && !self->music.list.focused) {
+            music_panel_activate(&self->music, MUSIC_TOGGLE, 0);
+            // Give the Space key time to be released before giving focus back.
+            timer_start(&self->music_close_timer, 200, 0);
+        } else if (music_panel_key(&self->music, sym, text)) {
             island_set_view(self, VIEW_CLOCK);
             return;
         }
@@ -521,6 +532,7 @@ void island_init(struct island *self, struct event *event, struct surface *surfa
 {
     *self = (struct island){0};
     timer_init(&self->notice_timer, event, on_timeout, self);
+    timer_init(&self->music_close_timer, event, on_music_close, self);
     self->surface = surface;
     self->input = input;
     self->clock = clock;
@@ -610,6 +622,7 @@ void island_destroy(struct island *self)
     notifications_destroy(&self->notifications);
     notification_destroy(&self->notification);
     timer_destroy(&self->notice_timer);
+    timer_destroy(&self->music_close_timer);
     *self = (struct island){0};
 }
 
@@ -619,7 +632,7 @@ static bool uses_keyboard(enum island_view view)
            view == VIEW_POWER || view == VIEW_CONTROL;
 }
 
-static void select_view(struct island *self, enum island_view view, bool shortcut)
+void island_set_view(struct island *self, enum island_view view)
 {
     if (self->capture.phase != CAP_IDLE && view != VIEW_RECORDING) return;
     if (view != VIEW_CLOCK) volume_set_visible(&self->volume, false);
@@ -636,11 +649,14 @@ static void select_view(struct island *self, enum island_view view, bool shortcu
     surface_set_keyboard(self->surface, view == VIEW_CONTROL  ? KEYBOARD_ON_DEMAND
                                         : uses_keyboard(view) ? KEYBOARD_EXCLUSIVE
                                                               : KEYBOARD_NONE);
-    if (self->view == VIEW_MUSIC) music_panel_close(&self->music);
+    if (self->view == VIEW_MUSIC) {
+        timer_stop(&self->music_close_timer);
+        music_panel_close(&self->music);
+    }
     if (self->view == VIEW_WALLPAPER) wallpaper_close(&self->wallpaper);
     if (self->view == VIEW_LAUNCHER) launcher_close(&self->launcher);
     if (view == VIEW_WALLPAPER) wallpaper_open(&self->wallpaper);
-    if (view == VIEW_MUSIC) music_panel_open(&self->music, shortcut);
+    if (view == VIEW_MUSIC) music_panel_open(&self->music);
     if (view == VIEW_LAUNCHER) launcher_open(&self->launcher);
     if (self->view == VIEW_POWER) power_close(&self->power);
     if (view == VIEW_POWER)
@@ -657,12 +673,7 @@ static void select_view(struct island *self, enum island_view view, bool shortcu
 
 void island_toggle(struct island *self, enum island_view view)
 {
-    select_view(self, island_get_view(self) == view ? VIEW_CLOCK : view, true);
-}
-
-void island_set_view(struct island *self, enum island_view view)
-{
-    select_view(self, view, false);
+    island_set_view(self, island_get_view(self) == view ? VIEW_CLOCK : view);
 }
 
 enum island_view island_get_view(const struct island *self)

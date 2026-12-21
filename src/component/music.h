@@ -43,7 +43,6 @@ struct music_panel
     struct animation motion;
     double start_height;
     bool library;
-    bool shortcut;
     unsigned library_version;
     struct library list;
 };
@@ -55,7 +54,7 @@ void music_panel_destroy(struct music_panel *panel);
 const struct component_style *music_panel_get_style(const struct music_panel *panel);
 const struct component_style *music_panel_get_notice_style(const struct music_panel *panel);
 void music_panel_draw_notice(const struct music_panel *panel, cairo_t *cr, double width, double height);
-void music_panel_open(struct music_panel *panel, bool shortcut);
+void music_panel_open(struct music_panel *panel);
 void music_panel_close(struct music_panel *panel);
 void music_panel_sync(struct music_panel *panel);
 enum music_hit music_panel_hit(const struct music_panel *panel, double width, double x, double y);

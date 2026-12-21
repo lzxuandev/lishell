@@ -55,6 +55,7 @@ struct island
     struct notification_component notification;
     struct notifications notifications;
     struct timer notice_timer;
+    struct timer music_close_timer;
     bool received_workspace;
     bool wait_for_leave;
     double pointer_x;

@@ -380,11 +380,10 @@ void music_panel_draw_notice(const struct music_panel *panel, cairo_t *cr, doubl
                fmin(height, panel->notice_style.height), PANGO_ALIGN_CENTER);
 }
 
-void music_panel_open(struct music_panel *panel, bool shortcut)
+void music_panel_open(struct music_panel *panel)
 {
     library_reset(&panel->list);
     panel->library = false;
-    panel->shortcut = shortcut;
     panel->style = style;
     animation_destroy(&panel->motion);
     audio_spectrum_set_enabled(true);
@@ -394,7 +393,6 @@ void music_panel_open(struct music_panel *panel, bool shortcut)
 
 void music_panel_close(struct music_panel *panel)
 {
-    panel->shortcut = false;
     timer_stop(&panel->spectrum_timer);
     audio_spectrum_set_enabled(false);
     memset(panel->spectrum, 0, sizeof(panel->spectrum));
@@ -515,9 +513,6 @@ bool music_panel_key(struct music_panel *panel, uint32_t sym, const char *text)
     } else if (sym == XKB_KEY_r && panel->player->ready) {
         playback_request(panel->player, PLAYBACK_RANDOM, NULL);
         return true;
-    } else if (sym == XKB_KEY_space) {
-        music_panel_activate(panel, MUSIC_TOGGLE, 0);
-        return panel->shortcut;
     }
     return false;
 }
